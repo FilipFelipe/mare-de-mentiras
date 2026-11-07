@@ -38,6 +38,15 @@ namespace MareDeMentiras
             _ => new Color(0.22f, 0.55f, 0.75f),
         };
 
+        /// <summary>Texto da caixa de habilidade impressa na carta.</summary>
+        public static string RoleCardText(Role r) => r switch
+        {
+            Role.Capitao => "Tributo: +3 dobrões\nBloqueia Desvio",
+            Role.Contrabandista => "Desvia 2 dobrões\nde um alvo",
+            Role.Bruxa => "Maldição (custa 3):\nalvo perde uma carta",
+            _ => "Troca uma carta\nBloqueia Maldição",
+        };
+
         public static string ActionName(ActionType a) => a switch
         {
             ActionType.Pescar => "Pescar",

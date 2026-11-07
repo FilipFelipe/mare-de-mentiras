@@ -38,6 +38,7 @@ namespace MareDeMentiras
         RectTransform bannerRt, bannerTextRt;
         Text bannerTitle, bannerSub, statusText;
         Image bannerCard;
+        Text bannerCardTitle;
         Coroutine bannerAnim, promptAnim;
 
         Text logText;
@@ -120,6 +121,7 @@ namespace MareDeMentiras
             Place(bannerCard.rectTransform, new Vector2(0, 0.5f), new Vector2(84, 0), new Vector2(124, 161));
             bannerCard.rectTransform.localRotation = Quaternion.Euler(0, 0, 4);
             AddShadow(bannerCard.gameObject, 4);
+            bannerCardTitle = CardLabels(bannerCard.rectTransform, 124, withAbility: false).title;
 
             bannerTextRt = new GameObject("Textos", typeof(RectTransform)).GetComponent<RectTransform>();
             bannerTextRt.SetParent(bannerRt, false);
@@ -481,6 +483,12 @@ namespace MareDeMentiras
                 var n = Txt("Nome", rt, faceUp ? Rules.RoleName((Role)card.role) : "?", Title, size.x > 120 ? 30 : 22, Color.white, TextAnchor.MiddleCenter);
                 Stretch(n.rectTransform, 0, 0, 1, 1);
             }
+            else if (faceUp)
+            {
+                var (title, ability) = CardLabels(rt, size.x);
+                title.text = Rules.RoleName((Role)card.role).ToUpperInvariant();
+                if (ability != null) ability.text = Rules.RoleCardText((Role)card.role);
+            }
             if (card.revealed)
             {
                 img.color = new Color(0.42f, 0.42f, 0.46f);
@@ -491,6 +499,33 @@ namespace MareDeMentiras
                 Stretch(x.rectTransform, 0, 0, 1, 1);
             }
             return rt;
+        }
+
+        /// <summary>
+        /// Nome e habilidade escritos pelo Unity por cima da arte (nítidos em qualquer resolução).
+        /// As áreas seguem o desenho da carta (400×520): faixa do nome em cima, pergaminho embaixo.
+        /// </summary>
+        static (Text title, Text ability) CardLabels(RectTransform card, float width, bool withAbility = true)
+        {
+            var title = Txt("NomeCarta", card, "", Bold, Mathf.RoundToInt(width * 0.1f), new Color(1f, 0.97f, 0.89f), TextAnchor.MiddleCenter);
+            Stretch(title.rectTransform, 0.08f, 0.877f, 0.92f, 0.958f);
+            title.resizeTextForBestFit = true;
+            title.resizeTextMinSize = 5;
+            title.resizeTextMaxSize = Mathf.RoundToInt(width * 0.1f);
+            title.horizontalOverflow = HorizontalWrapMode.Wrap;
+            AddShadow(title.gameObject, Mathf.Max(1f, width / 120f), 0.9f);
+
+            Text ability = null;
+            if (withAbility && width >= 150)
+            {
+                ability = Txt("Habilidade", card, "", Bold, Mathf.RoundToInt(width * 0.075f), new Color(0.2f, 0.13f, 0.08f), TextAnchor.MiddleCenter);
+                Stretch(ability.rectTransform, 0.09f, 0.055f, 0.91f, 0.23f);
+                ability.lineSpacing = 0.95f;
+                ability.resizeTextForBestFit = true;
+                ability.resizeTextMinSize = 6;
+                ability.resizeTextMaxSize = Mathf.RoundToInt(width * 0.075f);
+            }
+            return (title, ability);
         }
 
         void Update()
@@ -519,6 +554,7 @@ namespace MareDeMentiras
             var sp = role.HasValue ? Spr(role.Value.ToString(), folder: "Cards") : null;
             bannerCard.gameObject.SetActive(sp != null);
             bannerCard.sprite = sp;
+            if (role.HasValue) bannerCardTitle.text = Rules.RoleName(role.Value).ToUpperInvariant();
             Stretch(bannerTextRt, 0, 0, 1, 1, sp != null ? 160 : 10, 0, -10, 0);
 
             if (bannerAnim != null) StopCoroutine(bannerAnim);

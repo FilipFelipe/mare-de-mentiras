@@ -110,11 +110,8 @@ jobs:
         with:
           fetch-depth: 0   # versão semântica é calculada a partir das tags
 
-      - uses: actions/cache@v4
-        with:
-          path: Library
-          key: Library-${{ matrix.plataforma }}-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
-          restore-keys: Library-${{ matrix.plataforma }}-
+      # Sem cache da pasta Library nas builds: restaurar o cache de uma build anterior fazia o
+      # Unity ser encerrado ao abrir (exit code 137). Importar do zero é mais lento, mas confiável.
 
       - uses: game-ci/unity-builder@v4
         with:
