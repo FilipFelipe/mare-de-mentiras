@@ -23,6 +23,9 @@ namespace MareDeMentiras
         public int SoloAi { get; private set; }
         /// <summary>Piratas da IA que o anfitrião quer na mesa online.</summary>
         public int LobbyAi { get; private set; } = 2;
+        /// <summary>Nível dos piratas da IA (solo e sala online; na sala, quem escolhe é o anfitrião).</summary>
+        public Difficulty SoloDifficulty { get; private set; } = Difficulty.Normal;
+        public Difficulty LobbyDifficulty { get; private set; } = Difficulty.Normal;
 
         const int Slots = Rules.MaxPlayers;
 
@@ -37,7 +40,7 @@ namespace MareDeMentiras
         readonly Text[] slotNames = new Text[Slots];
         readonly Image[] slotPortraits = new Image[Slots];
         Button startButton;
-        Stepper soloStepper, lobbyStepper;
+        Stepper soloStepper, lobbyStepper, soloDiffStepper, lobbyDiffStepper;
         float nextRefresh, refreshInterval = 8f;
 
         // dados da última sala mostrada (para redesenhar quando o seletor muda)
@@ -48,18 +51,18 @@ namespace MareDeMentiras
         public void Init(Transform parent)
         {
             UIKit.Init();
-            root = MakeCanvas(parent, "Menu", 10);
+            root = MakeCanvas(parent, "Menu", 10, new Vector2(1560, 860));
             Background(root);
             var dim = Img("Escurecer", root, null, new Color(0, 0, 0, 0.35f));
             Stretch(dim.rectTransform, 0, 0, 1, 1);
             dim.raycastTarget = false;
 
-            var title = Txt("Titulo", root, "Maré de Mentiras", Title, 130, Gold, TextAnchor.MiddleCenter);
-            Place(title.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -60), new Vector2(1400, 170), new Vector2(0.5f, 1));
+            var title = Txt("Titulo", root, "Maré de Mentiras", Title, 104, Gold, TextAnchor.MiddleCenter);
+            Place(title.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -4), new Vector2(1400, 116), new Vector2(0.5f, 1));
             AddOutline(title.gameObject, new Color(0.15f, 0.07f, 0.02f, 1f), 4);
             AddShadow(title.gameObject, 8, 0.6f);
-            var sub = Txt("Sub", root, "Um jogo de blefe entre piratas · 2 a 6 jogadores", Body, 34, Cream, TextAnchor.MiddleCenter);
-            Place(sub.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -225), new Vector2(1200, 50), new Vector2(0.5f, 1));
+            var sub = Txt("Sub", root, "Um jogo de blefe entre piratas · 2 a 6 jogadores", Body, 32, Cream, TextAnchor.MiddleCenter);
+            Place(sub.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -116), new Vector2(1200, 42), new Vector2(0.5f, 1));
 
             BuildMenu();
             BuildRooms();
@@ -75,17 +78,17 @@ namespace MareDeMentiras
         void BuildMenu()
         {
             menuPanel = Img("MenuPrincipal", root, Spr("Painel", 26), Color.white, sliced: true).rectTransform;
-            Place(menuPanel, new Vector2(0.5f, 0.5f), new Vector2(-380, -90), new Vector2(720, 600));
+            Place(menuPanel, new Vector2(0.5f, 0.5f), new Vector2(-375, -76), new Vector2(730, 680));
             AddShadow(menuPanel.gameObject, 10);
 
-            Label(menuPanel, "Seu nome de pirata", 255);
+            Label(menuPanel, "Seu nome de pirata", 295);
             nameInput = MakeInput(menuPanel, "Digite seu apelido…", 16);
-            Place((RectTransform)nameInput.transform, new Vector2(0.5f, 0.5f), new Vector2(0, 200), new Vector2(560, 66));
+            Place((RectTransform)nameInput.transform, new Vector2(0.5f, 0.5f), new Vector2(0, 240), new Vector2(560, 66));
             nameInput.text = PlayerPrefs.GetString("mdm.nick", "");
             nameInput.onEndEdit.AddListener(v => { PlayerPrefs.SetString("mdm.nick", v); PlayerPrefs.Save(); });
 
             SoloAi = Mathf.Clamp(PlayerPrefs.GetInt("mdm.soloAi", 3), 1, Rules.MaxPlayers - 1);
-            soloStepper = new Stepper(menuPanel, new Vector2(0, 130), "Piratas da IA", v =>
+            soloStepper = new Stepper(menuPanel, new Vector2(0, 168), "Piratas da IA", v =>
             {
                 SoloAi = v;
                 PlayerPrefs.SetInt("mdm.soloAi", v);
@@ -93,49 +96,61 @@ namespace MareDeMentiras
             });
             soloStepper.Set(SoloAi, 1, Rules.MaxPlayers - 1);
 
+            SoloDifficulty = (Difficulty)Mathf.Clamp(PlayerPrefs.GetInt("mdm.diff", (int)Difficulty.Normal), 0, 2);
+            soloDiffStepper = new Stepper(menuPanel, new Vector2(0, 108), "Dificuldade", v =>
+            {
+                SoloDifficulty = (Difficulty)v;
+                PlayerPrefs.SetInt("mdm.diff", v);
+                PlayerPrefs.Save();
+                soloSub.text = SoloSubtitle();
+            }, v => Rules.DifficultyName((Difficulty)v));
+            soloDiffStepper.Set((int)SoloDifficulty, 0, 2);
+            LobbyDifficulty = SoloDifficulty;
+
             var solo = MakeButton(menuPanel, new Option("Jogar contra piratas", SoloSubtitle(), "Retrato_1", ButtonStyle.Verde), () => OnSolo?.Invoke());
-            Place((RectTransform)solo.transform, new Vector2(0.5f, 0.5f), new Vector2(0, 52), new Vector2(560, 80));
+            Place((RectTransform)solo.transform, new Vector2(0.5f, 0.5f), new Vector2(0, 30), new Vector2(560, 80));
             soloSub = solo.transform.Find("Sub").GetComponent<Text>();
 
             var create = MakeButton(menuPanel, new Option("Criar sala online", "pública, privada ou com senha", "Icone_Tributo"), ShowCreate);
-            Place((RectTransform)create.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -38), new Vector2(560, 80));
+            Place((RectTransform)create.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -60), new Vector2(560, 80));
 
-            Label(menuPanel, "Entrar com código", -112);
+            Label(menuPanel, "Entrar com código", -134);
             codeInput = MakeInput(menuPanel, "CÓDIGO", 12, 34);
             codeInput.characterValidation = InputField.CharacterValidation.Alphanumeric;
             codeInput.onValidateInput += (text, i, c) => char.ToUpperInvariant(c);
-            Place((RectTransform)codeInput.transform, new Vector2(0.5f, 0.5f), new Vector2(-95, -170), new Vector2(370, 72));
+            Place((RectTransform)codeInput.transform, new Vector2(0.5f, 0.5f), new Vector2(-95, -192), new Vector2(370, 72));
             var join = MakeButton(menuPanel, new Option("Entrar", null, null, ButtonStyle.Azul), () => OnJoin?.Invoke(codeInput.text));
-            Place((RectTransform)join.transform, new Vector2(0.5f, 0.5f), new Vector2(190, -170), new Vector2(180, 72));
+            Place((RectTransform)join.transform, new Vector2(0.5f, 0.5f), new Vector2(190, -192), new Vector2(180, 72));
 
-            errorText = Txt("Erro", menuPanel, "", Bold, 21, Red, TextAnchor.MiddleCenter);
-            Place(errorText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -250), new Vector2(660, 76));
+            errorText = Txt("Erro", menuPanel, "", Bold, 26, Red, TextAnchor.MiddleCenter);
+            Place(errorText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -276), new Vector2(690, 84));
+            Fit(errorText, 18);
         }
 
-        string SoloSubtitle() => $"você e {SoloAi} pirata{(SoloAi > 1 ? "s" : "")} da IA";
+        string SoloSubtitle() => $"você e {SoloAi} pirata{(SoloAi > 1 ? "s" : "")} da IA · {Rules.DifficultyName(SoloDifficulty)}";
 
         // ================================================================== salas abertas
 
         void BuildRooms()
         {
             roomsPanel = Img("Salas", root, Spr("Painel", 26), Color.white, sliced: true).rectTransform;
-            Place(roomsPanel, new Vector2(0.5f, 0.5f), new Vector2(380, -90), new Vector2(720, 600));
+            Place(roomsPanel, new Vector2(0.5f, 0.5f), new Vector2(375, -76), new Vector2(730, 680));
             AddShadow(roomsPanel.gameObject, 10);
 
-            var title = Txt("Titulo", roomsPanel, "Salas abertas", Title, 40, Gold, TextAnchor.MiddleLeft);
-            Place(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-90, 250), new Vector2(480, 56));
+            var title = Txt("Titulo", roomsPanel, "Salas abertas", Title, 48, Gold, TextAnchor.MiddleLeft);
+            Place(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-90, 285), new Vector2(480, 56));
             var refresh = MakeButton(roomsPanel, new Option("Atualizar", null, null, ButtonStyle.Azul), () =>
             {
                 nextRefresh = Time.unscaledTime + refreshInterval;
                 OnRefreshRooms?.Invoke();
             });
-            Place((RectTransform)refresh.transform, new Vector2(0.5f, 0.5f), new Vector2(245, 250), new Vector2(170, 58));
+            Place((RectTransform)refresh.transform, new Vector2(0.5f, 0.5f), new Vector2(245, 285), new Vector2(170, 58));
 
             roomList = new GameObject("Lista", typeof(RectTransform)).GetComponent<RectTransform>();
             roomList.SetParent(roomsPanel, false);
-            Place(roomList, new Vector2(0.5f, 0.5f), new Vector2(0, -30), new Vector2(660, 480));
+            Place(roomList, new Vector2(0.5f, 0.5f), new Vector2(0, -15), new Vector2(660, 480));
 
-            roomsStatus = Txt("Status", roomsPanel, "", Body, 26, Muted, TextAnchor.MiddleCenter);
+            roomsStatus = Txt("Status", roomsPanel, "", Body, 32, Cream, TextAnchor.MiddleCenter);
             Place(roomsStatus.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -20), new Vector2(620, 200));
         }
 
@@ -164,15 +179,16 @@ namespace MareDeMentiras
                 var r = rooms[i];
                 var row = Img("Sala", roomList, Spr("Placa", 18), Color.white, sliced: true);
                 Place(row.rectTransform, new Vector2(0.5f, 1), new Vector2(0, -i * 92), new Vector2(660, 80), new Vector2(0.5f, 1));
-                var name = Txt("Nome", row.rectTransform, CleanName(r.name, "Sala"), Title, 32, Cream, TextAnchor.MiddleLeft);
-                Stretch(name.rectTransform, 0, 0, 1, 1, 24, 0, -300, 0);
-                var count = Txt("Qtd", row.rectTransform, $"{r.players}/{r.max} piratas", Bold, 22, Gold, TextAnchor.MiddleRight);
+                var name = Txt("Nome", row.rectTransform, CleanName(r.name, "Sala", 24), Title, 36, Cream, TextAnchor.MiddleLeft);
+                Stretch(name.rectTransform, 0, 0, 1, 1, 22, 14, r.hasPassword ? -364 : -322, -14);
+                Fit(name, 20);
+                var count = Txt("Qtd", row.rectTransform, $"{r.players}/{r.max} piratas", Bold, 27, Gold, TextAnchor.MiddleRight);
                 Stretch(count.rectTransform, 0, 0, 1, 1, 0, 0, -190, 0);
                 if (r.hasPassword)
                 {
                     var lockIcon = Img("Cadeado", row.rectTransform, Spr("Icone_Cadeado"), Color.white);
                     lockIcon.preserveAspect = true;
-                    Place(lockIcon.rectTransform, new Vector2(1, 0.5f), new Vector2(-320, 0), new Vector2(40, 40));
+                    Place(lockIcon.rectTransform, new Vector2(1, 0.5f), new Vector2(-340, 0), new Vector2(40, 40));
                 }
                 var room = r;
                 var join = MakeButton(row.rectTransform, new Option("Entrar", null, null, ButtonStyle.Verde), () => OnJoinRoom?.Invoke(room));
@@ -192,12 +208,12 @@ namespace MareDeMentiras
         void BuildLobby()
         {
             lobbyPanel = Img("Sala", root, Spr("Painel", 26), Color.white, sliced: true).rectTransform;
-            Place(lobbyPanel, new Vector2(0.5f, 0.5f), new Vector2(0, -90), new Vector2(1060, 620));
+            Place(lobbyPanel, new Vector2(0.5f, 0.5f), new Vector2(0, -76), new Vector2(1100, 680));
             AddShadow(lobbyPanel.gameObject, 10);
 
-            lobbyNoteText = Label(lobbyPanel, LobbyNote, 262);
+            lobbyNoteText = Label(lobbyPanel, LobbyNote, 292);
             var codeBox = Img("Codigo", lobbyPanel, Spr("Pergaminho", 34), Color.white, sliced: true);
-            Place(codeBox.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-80, 195), new Vector2(460, 88));
+            Place(codeBox.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-80, 225), new Vector2(460, 88));
             codeText = Txt("Texto", codeBox.rectTransform, "", Title, 62, Ink, TextAnchor.MiddleCenter);
             Stretch(codeText.rectTransform, 0, 0, 1, 1);
             var copy = MakeButton(lobbyPanel, new Option("Copiar", null, null, ButtonStyle.Azul), () =>
@@ -205,34 +221,43 @@ namespace MareDeMentiras
                 GUIUtility.systemCopyBuffer = codeText.text;
                 lobbyHint.text = "Código copiado!";
             });
-            Place((RectTransform)copy.transform, new Vector2(0.5f, 0.5f), new Vector2(250, 195), new Vector2(170, 72));
+            Place((RectTransform)copy.transform, new Vector2(0.5f, 0.5f), new Vector2(250, 225), new Vector2(170, 72));
 
             for (int i = 0; i < Slots; i++)
             {
                 float x = -425 + i * 170;
                 slotPortraits[i] = Img("Retrato", lobbyPanel, null, Color.white);
-                Place(slotPortraits[i].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, 45), new Vector2(112, 112));
+                Place(slotPortraits[i].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, 75), new Vector2(112, 112));
                 var ring = Img("Anel", lobbyPanel, Spr("Anel"), Color.white);
-                Place(ring.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, 45), new Vector2(130, 130));
-                slotNames[i] = Txt("Nome", lobbyPanel, "", Title, 26, Cream, TextAnchor.MiddleCenter);
-                slotNames[i].horizontalOverflow = HorizontalWrapMode.Overflow;
-                Place(slotNames[i].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, -42), new Vector2(165, 40));
+                Place(ring.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, 75), new Vector2(130, 130));
+                slotNames[i] = Txt("Nome", lobbyPanel, "", Title, 32, Cream, TextAnchor.MiddleCenter);
+                Fit(slotNames[i], 20);
+                Place(slotNames[i].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, -12), new Vector2(164, 44));
             }
 
-            lobbyStepper = new Stepper(lobbyPanel, new Vector2(0, -105), "Piratas da IA", v =>
+            lobbyStepper = new Stepper(lobbyPanel, new Vector2(0, -75), "Piratas da IA", v =>
             {
                 LobbyAi = v;
                 if (lobbyNames != null) Redraw();
                 OnLobbyAiChanged?.Invoke();
             });
 
-            lobbyHint = Txt("Dica", lobbyPanel, "", Body, 24, Muted, TextAnchor.MiddleCenter);
-            Place(lobbyHint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -160), new Vector2(980, 40));
+            lobbyDiffStepper = new Stepper(lobbyPanel, new Vector2(0, -135), "Dificuldade", v =>
+            {
+                LobbyDifficulty = (Difficulty)v;
+                PlayerPrefs.SetInt("mdm.diff", v);
+                if (lobbyNames != null) Redraw();
+                OnLobbyAiChanged?.Invoke();
+            }, v => Rules.DifficultyName((Difficulty)v));
+
+            lobbyHint = Txt("Dica", lobbyPanel, "", Body, 31, Cream, TextAnchor.MiddleCenter);
+            Place(lobbyHint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -192), new Vector2(1060, 42));
+            Fit(lobbyHint, 22);
 
             startButton = MakeButton(lobbyPanel, new Option("Começar partida", null, null, ButtonStyle.Verde), () => OnStartGame?.Invoke());
-            Place((RectTransform)startButton.transform, new Vector2(0.5f, 0.5f), new Vector2(-130, -238), new Vector2(400, 80));
+            Place((RectTransform)startButton.transform, new Vector2(0.5f, 0.5f), new Vector2(-130, -262), new Vector2(400, 80));
             var leave = MakeButton(lobbyPanel, new Option("Sair", null, null, ButtonStyle.Vermelho), () => OnLeaveLobby?.Invoke());
-            Place((RectTransform)leave.transform, new Vector2(0.5f, 0.5f), new Vector2(210, -238), new Vector2(220, 80));
+            Place((RectTransform)leave.transform, new Vector2(0.5f, 0.5f), new Vector2(210, -262), new Vector2(220, 80));
         }
 
         void BuildBusy()
@@ -245,7 +270,7 @@ namespace MareDeMentiras
 
         Text Label(Transform parent, string text, float y)
         {
-            var t = Txt("Rotulo", parent, text, Title, 32, Gold, TextAnchor.MiddleCenter);
+            var t = Txt("Rotulo", parent, text, Title, 37, Gold, TextAnchor.MiddleCenter);
             Place(t.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, y), new Vector2(900, 44));
             return t;
         }
@@ -266,14 +291,14 @@ namespace MareDeMentiras
             visibilityRow.SetParent(createPanel, false);
             Place(visibilityRow, new Vector2(0.5f, 0.5f), new Vector2(0, 100), new Vector2(840, 84));
 
-            createHint = Txt("Dica", createPanel, "", Body, 24, Cream, TextAnchor.MiddleCenter);
-            Place(createHint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 20), new Vector2(800, 60));
+            createHint = Txt("Dica", createPanel, "", Body, 30, Cream, TextAnchor.MiddleCenter);
+            Place(createHint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 18), new Vector2(850, 76));
 
             createPassword = MakeInput(createPanel, "Senha (8 a 64 caracteres)", NetSession.MaxPassword);
             createPassword.contentType = InputField.ContentType.Password;
             Place((RectTransform)createPassword.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -60), new Vector2(520, 70));
 
-            createError = Txt("Erro", createPanel, "", Bold, 22, Red, TextAnchor.MiddleCenter);
+            createError = Txt("Erro", createPanel, "", Bold, 28, Red, TextAnchor.MiddleCenter);
             Place(createError.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -130), new Vector2(800, 40));
 
             var ok = MakeButton(createPanel, new Option("Criar sala", null, null, ButtonStyle.Verde), ConfirmCreate);
@@ -353,7 +378,7 @@ namespace MareDeMentiras
             Place((RectTransform)joinPassword.transform, new Vector2(0.5f, 0.5f), new Vector2(0, 15), new Vector2(520, 70));
             joinPassword.onSubmit.AddListener(_ => ConfirmPassword());
 
-            passwordError = Txt("Erro", passwordPanel, "", Bold, 22, Red, TextAnchor.MiddleCenter);
+            passwordError = Txt("Erro", passwordPanel, "", Bold, 28, Red, TextAnchor.MiddleCenter);
             Place(passwordError.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -55), new Vector2(700, 40));
 
             var ok = MakeButton(passwordPanel, new Option("Entrar", null, null, ButtonStyle.Verde), ConfirmPassword);
@@ -366,7 +391,7 @@ namespace MareDeMentiras
         public void AskPassword(string roomName, string error, System.Action<string> onOk)
         {
             Only(passwordPanel);
-            passwordTitle.text = CleanName(roomName, "Sala") ;
+            passwordTitle.text = CleanName(roomName, "Sala", 24);
             passwordError.text = error ?? "";
             joinPassword.text = "";
             passwordOk = onOk;
@@ -406,7 +431,7 @@ namespace MareDeMentiras
         }
 
         /// <summary>Sala de espera. names = jogadores humanos; aiCount = piratas da IA escolhidos pelo anfitrião.</summary>
-        public void ShowLobby(string code, string[] names, bool isHost, int aiCount)
+        public void ShowLobby(string code, string[] names, bool isHost, int aiCount, Difficulty difficulty)
         {
             Only(lobbyPanel);
             lobbyCode = code;
@@ -422,6 +447,8 @@ namespace MareDeMentiras
                 LobbyAi = lobbyStepper.Value;
             }
             else LobbyAi = aiCount;
+            if (isHost) lobbyDiffStepper.Set((int)LobbyDifficulty, 0, 2);
+            else LobbyDifficulty = difficulty;
             Redraw();
         }
 
@@ -448,11 +475,13 @@ namespace MareDeMentiras
             }
 
             lobbyStepper.SetVisible(lobbyIsHost);
+            lobbyDiffStepper.SetVisible(lobbyIsHost);
             startButton.gameObject.SetActive(lobbyIsHost);
             int total = humans + ai;
+            string level = ai > 0 ? $" · IA {Rules.DifficultyName(LobbyDifficulty)}" : "";
             lobbyHint.text = lobbyIsHost
-                ? (humans < 2 ? $"Esperando amigos… (ou zarpe já: mesa com {total} piratas)" : $"{humans} jogadores + {ai} da IA = mesa com {total} piratas")
-                : $"Mesa com {total} piratas. Aguardando o anfitrião começar…";
+                ? (humans < 2 ? $"Esperando amigos… (ou zarpe já: mesa com {total} piratas)" : $"{humans} jogadores + {ai} da IA = mesa com {total} piratas{level}")
+                : $"Mesa com {total} piratas{level}. Aguardando o anfitrião começar…";
         }
 
         // ================================================================== seletor [-] N [+]
@@ -465,21 +494,36 @@ namespace MareDeMentiras
             readonly Button minus, plus;
             readonly GameObject[] parts;
             readonly System.Action<int> onChange;
+            readonly System.Func<int, string> format;
 
-            public Stepper(RectTransform parent, Vector2 pos, string label, System.Action<int> onChange)
+            /// <summary>format != null: mostra um nome no lugar do número (caixa mais larga).</summary>
+            public Stepper(RectTransform parent, Vector2 pos, string label, System.Action<int> onChange, System.Func<int, string> format = null)
             {
                 this.onChange = onChange;
-                var lbl = Txt("Rotulo", parent, label, Title, 30, Gold, TextAnchor.MiddleRight);
-                Place(lbl.rectTransform, new Vector2(0.5f, 0.5f), pos + new Vector2(-110, 0), new Vector2(260, 50));
+                this.format = format;
+                float w = format != null ? 150 : 70;
+                // Grupo centralizado no painel: rótulo | − | valor | +
+                float x0 = pos.x - (260 + 8 + 60 + 8 + 150 + 8 + 60) / 2f; // mesmo alinhamento para todos os seletores
+                var lbl = Txt("Rotulo", parent, label, Bold, 32, Gold, TextAnchor.MiddleRight);
+                Place(lbl.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x0 + 130, pos.y), new Vector2(260, 50));
                 minus = MakeButton(parent, new Option("−", null, null, ButtonStyle.Azul), () => Change(-1));
-                Place((RectTransform)minus.transform, new Vector2(0.5f, 0.5f), pos + new Vector2(55, 0), new Vector2(60, 52));
+                BigGlyph(minus);
+                Place((RectTransform)minus.transform, new Vector2(0.5f, 0.5f), new Vector2(x0 + 268 + 30, pos.y), new Vector2(60, 52));
                 var box = Img("Valor", parent, Spr("Painel", 22), Color.white, sliced: true);
-                Place(box.rectTransform, new Vector2(0.5f, 0.5f), pos + new Vector2(125, 0), new Vector2(70, 52));
-                value = Txt("Num", box.rectTransform, "0", Bold, 30, Gold, TextAnchor.MiddleCenter);
+                Place(box.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x0 + 336 + w / 2, pos.y), new Vector2(w, 52));
+                value = Txt("Num", box.rectTransform, "0", Bold, 33, Gold, TextAnchor.MiddleCenter);
                 Stretch(value.rectTransform, 0, 0, 1, 1);
                 plus = MakeButton(parent, new Option("+", null, null, ButtonStyle.Azul), () => Change(+1));
-                Place((RectTransform)plus.transform, new Vector2(0.5f, 0.5f), pos + new Vector2(195, 0), new Vector2(60, 52));
+                BigGlyph(plus);
+                Place((RectTransform)plus.transform, new Vector2(0.5f, 0.5f), new Vector2(x0 + 344 + w + 30, pos.y), new Vector2(60, 52));
                 parts = new[] { lbl.gameObject, minus.gameObject, box.gameObject, plus.gameObject };
+            }
+
+            static void BigGlyph(Button b)
+            {
+                var t = b.transform.Find("Texto").GetComponent<Text>();
+                t.fontSize = 38;
+                Stretch(t.rectTransform, 0, 0, 1, 1, 0, 0, 0, 2);
             }
 
             public void Set(int v, int min, int max)
@@ -506,7 +550,7 @@ namespace MareDeMentiras
 
             void Draw()
             {
-                value.text = Value.ToString();
+                value.text = format != null ? format(Value) : Value.ToString();
                 minus.interactable = Value > min;
                 plus.interactable = Value < max;
             }

@@ -8,6 +8,9 @@ namespace MareDeMentiras
 
     public enum ActionType { Pescar, Tributo, Desviar, Maldicao, Recrutar, Motim }
 
+    /// <summary>Quão espertos são os piratas da IA.</summary>
+    public enum Difficulty { Facil, Normal, Dificil }
+
     /// <summary>Todas as regras e textos do jogo num lugar só, fácil de balancear.</summary>
     public static class Rules
     {
@@ -21,6 +24,20 @@ namespace MareDeMentiras
         public const int ForcedMotimAt = 10;
         public const int TributoGain = 3;
         public const int DesviarAmount = 2;
+
+        public static string DifficultyName(Difficulty d) => d switch
+        {
+            Difficulty.Facil => "Fácil",
+            Difficulty.Dificil => "Difícil",
+            _ => "Normal",
+        };
+
+        public static string DifficultyHint(Difficulty d) => d switch
+        {
+            Difficulty.Facil => "piratas distraídos: blefam à toa e quase não desconfiam",
+            Difficulty.Dificil => "piratas espertos: fazem as contas e lembram de quem mentiu",
+            _ => "piratas espertos o bastante para dar trabalho",
+        };
 
         public static string RoleName(Role r) => r switch
         {

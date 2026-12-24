@@ -16,6 +16,7 @@ namespace MareDeMentiras
         public float aiDelay = 1.0f;
 
         public readonly List<Player> players = new List<Player>();
+        public Difficulty Difficulty { get; private set; } = Difficulty.Normal;
         public int CurrentIndex { get; private set; } = -1;
         public bool Running { get; private set; }
 
@@ -25,11 +26,14 @@ namespace MareDeMentiras
         Option[] pendingOpts;
         float baseDelay = -1;
         int copies = 3;
+        // Memória da IA difícil: quantas vezes cada pirata foi pego blefando / provou que falava a verdade.
+        int[] caughtBluffing = new int[0], provedHonest = new int[0];
 
         // ================================================================== API
 
-        public void Begin(IList<SeatInfo> seats, ITableOutput output)
+        public void Begin(IList<SeatInfo> seats, ITableOutput output, Difficulty difficulty = Difficulty.Normal)
         {
+            Difficulty = difficulty;
             StopAllCoroutines();
             if (baseDelay < 0) baseDelay = aiDelay;
             aiDelay = baseDelay;
@@ -49,12 +53,15 @@ namespace MareDeMentiras
                 players.Add(p);
             }
 
+            caughtBluffing = new int[players.Count];
+            provedHonest = new int[players.Count];
             CurrentIndex = -1;
             pendingPrompt = -1;
             Running = true;
             output.Broadcast(GameEvent.Of(Ev.Reset));
             output.StateChanged();
             Log("Bem-vindo à mesa! Seja o último pirata com cartas.");
+            if (players.Any(pl => !pl.isHuman)) Log($"<color=#8899AA>Piratas da IA: nível {Rules.DifficultyName(Difficulty)}.</color>");
             Announce("Maré de Mentiras", "Blefe, desafie e fique com o tesouro!");
             StartCoroutine(GameLoop());
         }
@@ -191,7 +198,7 @@ namespace MareDeMentiras
                 else
                 {
                     yield return Pause(0.6f);
-                    block = AiWantsBlock(target, action);
+                    block = AiWantsBlock(target, p, action);
                 }
 
                 if (block)
@@ -263,7 +270,7 @@ namespace MareDeMentiras
                                      new Option("Deixar passar", "acredito"));
                     if (answer == 0) challenger = other;
                 }
-                else if (AiWantsChallenge(other, role, action, isBlock, victim))
+                else if (AiWantsChallenge(other, claimant, role, action, isBlock, victim))
                 {
                     challenger = other;
                 }
@@ -286,6 +293,7 @@ namespace MareDeMentiras
                 deck.Add(card.role);
                 Shuffle(deck);
                 card.role = Draw();
+                provedHonest[ci]++;
                 output.StateChanged();
                 yield return Pause(0.9f);
                 yield return LoseInfluence(challenger);
@@ -296,6 +304,7 @@ namespace MareDeMentiras
                 Log($"<color=#FF7070>Blefe!</color> {Who(ci)} não tinha {Rules.RoleName(role)}.");
                 Announce("Blefe!", $"{Who(ci)} não tinha o {Rules.RoleName(role)}.");
                 Bubble(claimant, "Argh!", 1);
+                caughtBluffing[ci]++;
                 yield return Pause(0.9f);
                 yield return LoseInfluence(claimant);
                 result.v = false;
@@ -316,7 +325,7 @@ namespace MareDeMentiras
                                  hidden.Select(c => new Option(Rules.RoleName(c.role), "revelar esta", null, ButtonStyle.Vermelho)).ToArray());
                 lost = hidden[answer];
             }
-            else lost = hidden.OrderBy(c => AiValue(c.role)).First();
+            else lost = Difficulty == Difficulty.Facil ? hidden[Random.Range(0, hidden.Count)] : hidden.OrderBy(c => AiKeep(p, c.role)).First();
 
             lost.revealed = true;
             output.Broadcast(new GameEvent { type = Ev.CardLost, a = pi, b = p.cards.IndexOf(lost) });
@@ -346,7 +355,7 @@ namespace MareDeMentiras
             else
             {
                 var all = hidden.Select(c => c.role).Append(drawn).ToList();
-                give = all.IndexOf(all.OrderBy(AiValue).First());
+                give = Difficulty == Difficulty.Facil ? Random.Range(0, all.Count) : AiExchangeGive(p, all);
             }
 
             if (give < hidden.Count)
@@ -427,6 +436,9 @@ namespace MareDeMentiras
             p.Has(r) ? " <color=#A8FFA8>verdade</color>" : " <color=#FFB0A0>blefe</color>";
 
         // ================================================================== IA
+        // Normal é a IA original. Fácil blefa à toa, escolhe alvos ao acaso e quase não desafia.
+        // Difícil calcula a chance de cada alegação ser verdade (cartas que ela não vê),
+        // lembra de quem já foi pego mentindo e blefa menos quando está com uma carta só.
 
         static int AiValue(Role r) => r switch
         {
@@ -436,46 +448,143 @@ namespace MareDeMentiras
             _ => 1,
         };
 
+        /// <summary>Valor de uma carta para quem a segura. O Médico vale mais para quem está ameaçado.</summary>
+        int AiKeep(Player p, Role r)
+        {
+            int v = AiValue(r) * 2;
+            if (Difficulty == Difficulty.Dificil && r == Role.Medico && p.Influence == 1) v += 5;
+            return v;
+        }
+
+        int AiExchangeGive(Player p, List<Role> all)
+        {
+            if (Difficulty != Difficulty.Dificil) return all.IndexOf(all.OrderBy(r => AiValue(r)).First());
+            // Difícil: evita ficar com duas cartas iguais (menos opções de ação verdadeira).
+            int best = 0, bestScore = int.MinValue;
+            for (int i = 0; i < all.Count; i++)
+            {
+                var keep = all.Where((_, j) => j != i).ToList();
+                int score = keep.Sum(r => AiKeep(p, r)) - (keep.Distinct().Count() < keep.Count ? 3 : 0);
+                if (score > bestScore) { bestScore = score; best = i; }
+            }
+            return best;
+        }
+
+        /// <summary>Cartas daquele personagem que o pirata consegue ver (na própria mão + reveladas na mesa).</summary>
+        int KnownCopies(Player ai, Role role) =>
+            ai.cards.Count(c => !c.revealed && c.role == role) + players.Sum(pl => pl.cards.Count(c => c.revealed && c.role == role));
+
+        /// <summary>Chance (do ponto de vista da IA) de o pirata ter pelo menos uma cópia do personagem.</summary>
+        float ChanceHolds(Player ai, Player claimant, Role role)
+        {
+            int total = copies * System.Enum.GetValues(typeof(Role)).Length;
+            int unknown = total - ai.Influence - players.Sum(pl => pl.cards.Count(c => c.revealed));
+            int unknownRole = copies - KnownCopies(ai, role);
+            int h = claimant.Influence;
+            if (unknownRole <= 0 || unknown <= 0) return 0;
+            float none = 1;
+            for (int i = 0; i < h; i++) none *= Mathf.Max(0, unknown - unknownRole - i) / (float)Mathf.Max(1, unknown - i);
+            return 1 - none;
+        }
+
         (ActionType, Player) AiChooseAction(Player p)
         {
             var opps = players.Where(o => o != p && o.Alive).ToList();
-            Player Threat() => opps.OrderByDescending(o => o.Influence * 10 + o.coins + (o.isHuman ? 3 : 0) + Random.Range(0, 5)).First();
-            Player Richest() => opps.OrderByDescending(o => o.coins + Random.value).First();
+            if (Difficulty == Difficulty.Facil) return EasyChooseAction(p, opps);
+
+            bool hard = Difficulty == Difficulty.Dificil;
+            Player Threat() => hard
+                ? opps.OrderByDescending(o => o.Influence * 10 + o.coins * 1.5f + (o.isHuman ? 12 : 0) + Random.value * 2).First()
+                : opps.OrderByDescending(o => o.Influence * 10 + o.coins + (o.isHuman ? 3 : 0) + Random.Range(0, 5)).First();
+            Player Richest() => opps.OrderByDescending(o => o.coins + Random.value + (hard && o.isHuman ? 1.5f : 0)).First();
 
             if (p.coins >= Rules.ForcedMotimAt) return (ActionType.Motim, Threat());
-            if (p.coins >= 7 && Random.value < 0.85f) return (ActionType.Motim, Threat());
+            if (p.coins >= 7 && (hard || Random.value < 0.85f)) return (ActionType.Motim, Threat());
+
+            // Peso de um blefe: o Difícil blefa menos com uma carta só e quando muitas cópias já apareceram.
+            float Bluff(float w, Role r)
+            {
+                if (!hard) return w;
+                w *= p.Influence == 1 ? 0.35f : 1.6f; // com duas cartas, um blefe pego não elimina
+                int revealed = players.Sum(pl => pl.cards.Count(c => c.revealed && c.role == r));
+                return w * Mathf.Max(0.1f, 1f - revealed / (float)copies) * (caughtBluffing[players.IndexOf(p)] > 0 ? 0.6f : 1f);
+            }
 
             var rich = Richest();
             var options = new List<(ActionType a, float w)>
             {
-                (ActionType.Pescar, 1.5f),
-                (ActionType.Tributo, p.Has(Role.Capitao) ? 4f : 0.8f),
-                (ActionType.Desviar, rich.coins == 0 ? 0f : p.Has(Role.Contrabandista) ? (rich.coins >= 2 ? 4f : 1.5f) : 0.5f),
-                (ActionType.Recrutar, p.Has(Role.Medico) ? 1.2f : 0.2f),
+                (ActionType.Pescar, hard ? 1f : 1.5f),
+                (ActionType.Tributo, p.Has(Role.Capitao) ? 4f : Bluff(0.8f, Role.Capitao)),
+                (ActionType.Desviar, rich.coins == 0 ? 0f : p.Has(Role.Contrabandista) ? (rich.coins >= 2 ? 4f : 1.5f) : Bluff(0.5f, Role.Contrabandista)),
+                (ActionType.Recrutar, p.Has(Role.Medico) ? (hard && p.Hidden.All(c => AiValue(c.role) <= 2) ? 2.5f : 1.2f) : Bluff(0.2f, Role.Medico)),
             };
-            if (p.coins >= 3) options.Add((ActionType.Maldicao, p.Has(Role.Bruxa) ? 5f : 0.6f));
+            if (p.coins >= 3) options.Add((ActionType.Maldicao, p.Has(Role.Bruxa) ? (hard ? 7f : 5f) : Bluff(0.6f, Role.Bruxa)));
 
-            float roll = Random.value * options.Sum(o => o.w);
-            var pick = options[0].a;
-            foreach (var o in options)
-            {
-                if ((roll -= o.w) <= 0) { pick = o.a; break; }
-            }
-
+            var pick = WeightedPick(options);
             Player target = pick == ActionType.Desviar ? rich : pick == ActionType.Maldicao ? Threat() : null;
             return (pick, target);
         }
 
-        bool AiWantsChallenge(Player ai, Role role, ActionType action, bool isBlock, Player victim)
+        (ActionType, Player) EasyChooseAction(Player p, List<Player> opps)
         {
-            // Conta quantas cópias da carta a IA consegue ver (na própria mão + reveladas na mesa).
-            int known = ai.cards.Count(c => !c.revealed && c.role == role)
-                      + players.Sum(pl => pl.cards.Count(c => c.revealed && c.role == role));
-            if (known >= copies) return true; // impossível ser verdade
+            Player Any() => opps[Random.Range(0, opps.Count)];
+            if (p.coins >= Rules.ForcedMotimAt) return (ActionType.Motim, Any());
+            if (p.coins >= 7 && Random.value < 0.5f) return (ActionType.Motim, Any());
 
-            float chance = 0.07f + 0.12f * known;
+            var withCoins = opps.Where(o => o.coins > 0).ToList();
+            var options = new List<(ActionType a, float w)>
+            {
+                (ActionType.Pescar, 2f),
+                (ActionType.Tributo, p.Has(Role.Capitao) ? 2.5f : 1.2f),
+                (ActionType.Desviar, withCoins.Count == 0 ? 0f : p.Has(Role.Contrabandista) ? 2f : 1f),
+                (ActionType.Recrutar, 0.6f),
+            };
+            if (p.coins >= 3) options.Add((ActionType.Maldicao, p.Has(Role.Bruxa) ? 2f : 1f));
+
+            var pick = WeightedPick(options);
+            Player target = pick == ActionType.Desviar ? withCoins[Random.Range(0, withCoins.Count)] : pick == ActionType.Maldicao ? Any() : null;
+            return (pick, target);
+        }
+
+        static ActionType WeightedPick(List<(ActionType a, float w)> options)
+        {
+            float roll = Random.value * options.Sum(o => o.w);
+            foreach (var o in options)
+                if ((roll -= o.w) <= 0) return o.a;
+            return options[0].a;
+        }
+
+        bool AiWantsChallenge(Player ai, Player claimant, Role role, ActionType action, bool isBlock, Player victim)
+        {
             bool cursedMe = !isBlock && action == ActionType.Maldicao && victim == ai;
 
+            if (Difficulty == Difficulty.Facil)
+            {
+                float easy = 0.05f + (victim == ai ? 0.05f : 0);
+                if (cursedMe && ai.Influence == 1 && !ai.Has(Role.Medico)) easy = 0.3f;
+                return Random.value < easy;
+            }
+
+            int known = KnownCopies(ai, role);
+            if (known >= copies) return true; // impossível ser verdade
+
+            if (Difficulty == Difficulty.Dificil)
+            {
+                // Com uma carta só e sem Médico, aceitar a Maldição é perder: desafiar é a única saída.
+                if (cursedMe && ai.Influence == 1 && !ai.Has(Role.Medico)) return true;
+                if (cursedMe && ai.Has(Role.Medico)) return false; // melhor bloquear de verdade
+
+                int ci = players.IndexOf(claimant);
+                float doubt = 1f - ChanceHolds(ai, claimant, role);
+                doubt += 0.15f * caughtBluffing[ci] - 0.1f * provedHonest[ci];
+                float hard = doubt < 0.45f ? 0.03f : (doubt - 0.45f) * 1.1f;
+                if (victim == ai) hard += 0.15f;
+                if (action == ActionType.Tributo && claimant.coins + Rules.TributoGain >= 7) hard += 0.1f; // vai pagar Motim
+                if (ai.Influence == 1) hard *= 0.5f;
+                return Random.value < hard;
+            }
+
+            float chance = 0.07f + 0.12f * known;
             if (victim == ai) chance += 0.12f;
             if (cursedMe) chance = ai.Has(Role.Medico) ? 0.03f : chance + 0.2f;
             if (ai.Influence == 1) chance = cursedMe && !ai.Has(Role.Medico) ? 0.5f : chance * 0.5f;
@@ -483,11 +592,28 @@ namespace MareDeMentiras
             return Random.value < chance;
         }
 
-        bool AiWantsBlock(Player ai, ActionType action)
+        bool AiWantsBlock(Player ai, Player attacker, ActionType action)
         {
             var blocker = Rules.Blocker(action).Value;
-            if (ai.Has(blocker)) return true;
-            float bluff = action == ActionType.Maldicao ? (ai.Influence == 1 ? 0.65f : 0.35f) : 0.25f;
+            if (ai.Has(blocker)) return Difficulty != Difficulty.Facil || Random.value < 0.8f;
+
+            float bluff;
+            switch (Difficulty)
+            {
+                case Difficulty.Facil:
+                    bluff = 0.15f;
+                    break;
+                case Difficulty.Dificil:
+                    // Sem saída (última carta): o blefe é a única chance. Senão, blefa se a carta ainda é plausível.
+                    if (action == ActionType.Maldicao && ai.Influence == 1) return true;
+                    int known = KnownCopies(ai, blocker);
+                    bluff = known >= copies - 1 ? 0.05f : action == ActionType.Maldicao ? 0.4f : (ai.coins >= 2 ? 0.3f : 0.1f);
+                    if (caughtBluffing[players.IndexOf(ai)] > 0) bluff *= 0.6f;
+                    break;
+                default:
+                    bluff = action == ActionType.Maldicao ? (ai.Influence == 1 ? 0.65f : 0.35f) : 0.25f;
+                    break;
+            }
             return Random.value < bluff;
         }
 

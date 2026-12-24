@@ -101,7 +101,7 @@ namespace MareDeMentiras
             CurrentMode = Mode.Solo;
             localIndex = 0;
             remoteByPlayer.Clear();
-            StartTable(new List<SeatInfo> { new SeatInfo { name = menu.Nickname, human = true, portrait = HumanPortrait(0) } }, aiCount);
+            StartTable(new List<SeatInfo> { new SeatInfo { name = menu.Nickname, human = true, portrait = HumanPortrait(0) } }, aiCount, menu.SoloDifficulty);
         }
 
         /// <summary>O projeto precisa estar vinculado à Unity Cloud para o online funcionar.</summary>
@@ -212,7 +212,7 @@ namespace MareDeMentiras
         {
             CurrentMode = Mode.Client;
             inGame = false;
-            menu.ShowLobby(code.ToUpperInvariant(), new[] { "…" }, false, 0);
+            menu.ShowLobby(code.ToUpperInvariant(), new[] { "…" }, false, 0, Difficulty.Normal);
         }
 
         public void Leave()
@@ -251,10 +251,10 @@ namespace MareDeMentiras
         void RefreshLobby()
         {
             var names = roster.Select(r => r.name).ToArray();
-            if (!inGame) menu.ShowLobby(net.Code, names, true, menu.LobbyAi);
+            if (!inGame) menu.ShowLobby(net.Code, names, true, menu.LobbyAi, menu.LobbyDifficulty);
             foreach (var r in roster)
                 if (r.id != LocalId)
-                    net.SendEvent(r.id, new GameEvent { type = Ev.Lobby, text = net.Code, names = names, b = menu.LobbyAi });
+                    net.SendEvent(r.id, new GameEvent { type = Ev.Lobby, text = net.Code, names = names, b = menu.LobbyAi, a = (int)menu.LobbyDifficulty });
         }
 
         void OnHello(ulong id, string name)
@@ -294,10 +294,10 @@ namespace MareDeMentiras
                 humans.Add(new SeatInfo { name = roster[i].name, human = true, portrait = HumanPortrait(i) });
                 if (roster[i].id != LocalId) remoteByPlayer[i] = roster[i].id;
             }
-            StartTable(humans, menu.LobbyAi);
+            StartTable(humans, menu.LobbyAi, menu.LobbyDifficulty);
         }
 
-        void StartTable(List<SeatInfo> humans, int aiCount)
+        void StartTable(List<SeatInfo> humans, int aiCount, Difficulty difficulty)
         {
             var seats = new List<SeatInfo>(humans);
             int target = Mathf.Clamp(humans.Count + aiCount, Rules.MinPlayers, Rules.MaxPlayers);
@@ -308,7 +308,7 @@ namespace MareDeMentiras
             menu.Show(false);
             ui.Show(true);
             ui.SetStatus(null);
-            table.Begin(seats, this);
+            table.Begin(seats, this, difficulty);
         }
 
         // ================================================================== convidado
@@ -320,7 +320,7 @@ namespace MareDeMentiras
             {
                 inGame = false;
                 ui.Show(false);
-                menu.ShowLobby(ev.text, ev.names, false, ev.b);
+                menu.ShowLobby(ev.text, ev.names, false, ev.b, (Difficulty)Mathf.Clamp(ev.a, 0, 2));
                 return;
             }
             if (ev.type == Ev.Reset)

@@ -59,7 +59,7 @@ namespace MareDeMentiras
         public void Init(Transform parent)
         {
             UIKit.Init();
-            root = MakeCanvas(parent, "Mesa", 0);
+            root = MakeCanvas(parent, "Mesa", 0, new Vector2(1600, 900));
             Build();
         }
 
@@ -69,14 +69,14 @@ namespace MareDeMentiras
         {
             Background(root);
 
-            var title = Txt("Titulo", root, "Maré de Mentiras", Title, 60, Gold, TextAnchor.MiddleLeft);
-            Place(title.rectTransform, new Vector2(0, 1), new Vector2(30, -14), new Vector2(640, 84), new Vector2(0, 1));
+            var title = Txt("Titulo", root, "Maré de Mentiras", Title, 48, Gold, TextAnchor.MiddleLeft);
+            Place(title.rectTransform, new Vector2(0, 1), new Vector2(24, -10), new Vector2(330, 70), new Vector2(0, 1));
             AddOutline(title.gameObject, new Color(0.15f, 0.07f, 0.02f, 0.9f), 2.5f);
 
             var leave = MakeButton(root, new Option("Sair", null, null, ButtonStyle.Vermelho), () => OnLeave?.Invoke());
-            Place((RectTransform)leave.transform, new Vector2(1, 1), new Vector2(-22, -22), new Vector2(170, 64), new Vector2(1, 1));
+            Place((RectTransform)leave.transform, new Vector2(1, 1), new Vector2(-18, -18), new Vector2(150, 62), new Vector2(1, 1));
             var rules = MakeButton(root, new Option("Regras", null, null, ButtonStyle.Azul), () => rulesOverlay.SetActive(true));
-            Place((RectTransform)rules.transform, new Vector2(1, 1), new Vector2(-206, -22), new Vector2(170, 64), new Vector2(1, 1));
+            Place((RectTransform)rules.transform, new Vector2(1, 1), new Vector2(-18, -88), new Vector2(150, 62), new Vector2(1, 1));
 
             BuildDeck();
             BuildBanner();
@@ -95,7 +95,7 @@ namespace MareDeMentiras
         {
             var deck = new GameObject("Baralho", typeof(RectTransform)).GetComponent<RectTransform>();
             deck.SetParent(root, false);
-            Place(deck, new Vector2(0.5f, 0.5f), new Vector2(-440, 20), new Vector2(130, 200));
+            Place(deck, new Vector2(0.5f, 0.5f), new Vector2(-385, 20), new Vector2(130, 200));
             for (int i = 0; i < 4; i++)
             {
                 var c = Img("Carta", deck, Spr("Verso", folder: "Cards"), Color.white);
@@ -103,7 +103,7 @@ namespace MareDeMentiras
                 c.rectTransform.localRotation = Quaternion.Euler(0, 0, -4 + i * 2);
                 AddShadow(c.gameObject, 3);
             }
-            var lbl = Txt("Rotulo", deck, "Baralho", Title, 26, Muted, TextAnchor.MiddleCenter);
+            var lbl = Txt("Rotulo", deck, "Baralho", Title, 30, Muted, TextAnchor.MiddleCenter);
             Place(lbl.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -80), new Vector2(200, 30));
         }
 
@@ -111,28 +111,29 @@ namespace MareDeMentiras
         {
             var panel = Img("Anuncio", root, Spr("Painel", 26), Color.white, sliced: true);
             bannerRt = panel.rectTransform;
-            Place(bannerRt, new Vector2(0.5f, 0.5f), new Vector2(70, 20), new Vector2(700, 190));
+            Place(bannerRt, new Vector2(0.5f, 0.5f), new Vector2(60, 28), new Vector2(720, 166));
             bannerGroup = panel.gameObject.AddComponent<CanvasGroup>();
             bannerGroup.alpha = 0;
             bannerGroup.blocksRaycasts = false;
             AddShadow(panel.gameObject, 8);
 
             bannerCard = Img("CartaAlegada", bannerRt, null, Color.white);
-            Place(bannerCard.rectTransform, new Vector2(0, 0.5f), new Vector2(84, 0), new Vector2(124, 161));
+            Place(bannerCard.rectTransform, new Vector2(0, 0.5f), new Vector2(76, 0), new Vector2(112, 146));
             bannerCard.rectTransform.localRotation = Quaternion.Euler(0, 0, 4);
             AddShadow(bannerCard.gameObject, 4);
-            bannerCardTitle = CardLabels(bannerCard.rectTransform, 124, withAbility: false).title;
+            bannerCardTitle = CardLabels(bannerCard.rectTransform, 112, withAbility: false).title;
 
             bannerTextRt = new GameObject("Textos", typeof(RectTransform)).GetComponent<RectTransform>();
             bannerTextRt.SetParent(bannerRt, false);
-            bannerTitle = Txt("Titulo", bannerTextRt, "", Title, 54, Gold, TextAnchor.LowerCenter);
-            Stretch(bannerTitle.rectTransform, 0, 0.45f, 1, 1, 10, 0, -10, -10);
+            bannerTitle = Txt("Titulo", bannerTextRt, "", Title, 56, Gold, TextAnchor.LowerCenter);
+            Stretch(bannerTitle.rectTransform, 0, 0.5f, 1, 1, 10, 0, -10, -6);
             AddOutline(bannerTitle.gameObject, new Color(0, 0, 0, 0.7f), 2);
-            bannerSub = Txt("Sub", bannerTextRt, "", Body, 26, Cream, TextAnchor.UpperCenter);
-            Stretch(bannerSub.rectTransform, 0, 0, 1, 0.45f, 14, 10, -14, -4);
+            bannerSub = Txt("Sub", bannerTextRt, "", Bold, 32, Cream, TextAnchor.UpperCenter);
+            Stretch(bannerSub.rectTransform, 0, 0, 1, 0.5f, 10, 8, -10, -2);
+            Fit(bannerSub, 22);
 
-            statusText = Txt("Status", root, "", Title, 32, Muted, TextAnchor.MiddleCenter);
-            Place(statusText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(70, -110), new Vector2(760, 44));
+            statusText = Txt("Status", root, "", Title, 38, Cream, TextAnchor.MiddleCenter);
+            Place(statusText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(60, -80), new Vector2(760, 44));
             AddShadow(statusText.gameObject, 2, 0.8f);
         }
 
@@ -149,9 +150,9 @@ namespace MareDeMentiras
             var plate = Img("Placa", s.root, Spr("Placa", 18), Color.white, sliced: true);
             Place(plate.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -8), new Vector2(230, 50));
             AddShadow(plate.gameObject, 4);
-            s.name = Txt("Nome", plate.rectTransform, "", Title, 32, Cream, TextAnchor.MiddleCenter);
-            s.name.horizontalOverflow = HorizontalWrapMode.Overflow;
-            Stretch(s.name.rectTransform, 0, 0, 1, 1, 0, 2, 0, 0);
+            s.name = Txt("Nome", plate.rectTransform, "", Title, 35, Cream, TextAnchor.MiddleCenter);
+            Stretch(s.name.rectTransform, 0, 0, 1, 1, 10, 2, -10, 0);
+            Fit(s.name, 20);
 
             BuildCoinBadge(s, new Vector2(104, 128));
 
@@ -171,27 +172,28 @@ namespace MareDeMentiras
             var s = new Seat { bottom = true };
             s.root = new GameObject("AssentoVoce", typeof(RectTransform)).GetComponent<RectTransform>();
             s.root.SetParent(root, false);
-            Place(s.root, new Vector2(0.5f, 0), new Vector2(-40, 10), new Vector2(760, 300), new Vector2(0.5f, 0));
+            Place(s.root, new Vector2(0.5f, 0), new Vector2(-85, 8), new Vector2(460, 345), new Vector2(0.5f, 0));
             s.basePos = s.root.anchoredPosition;
 
-            BuildPortrait(s, new Vector2(-270, 30), 124);
+            // Retrato, nome e dobrões numa faixa em cima da mão: sobra largura para o diário e as decisões.
+            BuildPortrait(s, new Vector2(-165, 140), 72);
 
             var plate = Img("Placa", s.root, Spr("Placa", 18), Color.white, sliced: true);
-            Place(plate.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-270, -50), new Vector2(200, 46));
+            Place(plate.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-15, 140), new Vector2(206, 52));
             AddShadow(plate.gameObject, 4);
-            s.name = Txt("Nome", plate.rectTransform, "", Title, 30, Cream, TextAnchor.MiddleCenter);
-            s.name.horizontalOverflow = HorizontalWrapMode.Overflow;
-            Stretch(s.name.rectTransform, 0, 0, 1, 1, 0, 2, 0, 0);
+            s.name = Txt("Nome", plate.rectTransform, "", Title, 35, Cream, TextAnchor.MiddleCenter);
+            Stretch(s.name.rectTransform, 0, 0, 1, 1, 10, 2, -10, 0);
+            Fit(s.name, 20);
 
-            BuildCoinBadge(s, new Vector2(-270, -106));
+            BuildCoinBadge(s, new Vector2(150, 140));
 
             s.cards = new GameObject("Mao", typeof(RectTransform)).GetComponent<RectTransform>();
             s.cards.SetParent(s.root, false);
-            Place(s.cards, new Vector2(0.5f, 0.5f), new Vector2(60, -10), new Vector2(420, 260));
+            Place(s.cards, new Vector2(0.5f, 0.5f), new Vector2(0, -32), new Vector2(420, 260));
 
             s.bubbleAt = new GameObject("Balao", typeof(RectTransform)).GetComponent<RectTransform>();
             s.bubbleAt.SetParent(s.root, false);
-            Place(s.bubbleAt, new Vector2(0.5f, 0.5f), new Vector2(-270, 120), Vector2.zero);
+            Place(s.bubbleAt, new Vector2(0.5f, 0.5f), new Vector2(-215, 178), Vector2.zero);
             return s;
         }
 
@@ -218,39 +220,40 @@ namespace MareDeMentiras
             AddShadow(badge.gameObject, 3);
             var icon = Img("Icone", s.coinRt, Spr("Moeda"), Color.white);
             Place(icon.rectTransform, new Vector2(0, 0.5f), new Vector2(26, 1), new Vector2(40, 40));
-            s.coins = Txt("Qtd", s.coinRt, "0", Bold, 30, Gold, TextAnchor.MiddleCenter);
+            s.coins = Txt("Qtd", s.coinRt, "0", Bold, 35, Gold, TextAnchor.MiddleCenter);
             Stretch(s.coins.rectTransform, 0, 0, 1, 1, 46, 0, -8, 0);
         }
 
         void BuildLog()
         {
             var panel = Img("Diario", root, Spr("Painel", 26), Color.white, sliced: true);
-            Place(panel.rectTransform, new Vector2(0, 0), new Vector2(18, 18), new Vector2(480, 290), new Vector2(0, 0));
+            Place(panel.rectTransform, new Vector2(0, 0), new Vector2(18, 18), new Vector2(467, 330), new Vector2(0, 0));
             AddShadow(panel.gameObject, 6);
-            var t = Txt("Titulo", panel.rectTransform, "Diário de Bordo", Title, 30, Gold, TextAnchor.UpperLeft);
+            var t = Txt("Titulo", panel.rectTransform, "Diário de Bordo", Title, 34, Gold, TextAnchor.UpperLeft);
             Stretch(t.rectTransform, 0, 0, 1, 1, 22, 0, -22, -10);
-            logText = Txt("Log", panel.rectTransform, "", Body, 19, Cream, TextAnchor.LowerLeft);
-            Stretch(logText.rectTransform, 0, 0, 1, 1, 22, 16, -18, -50);
+            logText = Txt("Log", panel.rectTransform, "", Body, 28, Cream, TextAnchor.LowerLeft);
+            Stretch(logText.rectTransform, 0, 0, 1, 1, 20, 14, -14, -52);
         }
 
         void BuildPrompt()
         {
             var panel = Img("Decisao", root, Spr("Pergaminho", 34), Color.white, sliced: true);
-            Place(panel.rectTransform, new Vector2(1, 0), new Vector2(-18, 18), new Vector2(630, 350), new Vector2(1, 0));
+            Place(panel.rectTransform, new Vector2(1, 0), new Vector2(-18, 18), new Vector2(640, 332), new Vector2(1, 0));
             AddShadow(panel.gameObject, 8);
             promptGroup = panel.gameObject.AddComponent<CanvasGroup>();
             promptGroup.alpha = 0;
             promptGroup.blocksRaycasts = false;
 
-            promptText = Txt("Pergunta", panel.rectTransform, "", Bold, 25, Ink, TextAnchor.MiddleCenter);
-            Stretch(promptText.rectTransform, 0, 1, 1, 1, 26, -92, -26, -12);
+            promptText = Txt("Pergunta", panel.rectTransform, "", Bold, 34, Ink, TextAnchor.MiddleCenter);
+            Stretch(promptText.rectTransform, 0, 1, 1, 1, 24, -80, -24, -8);
+            Fit(promptText, 24);
 
             grid = new GameObject("Botoes", typeof(RectTransform), typeof(GridLayoutGroup)).GetComponent<RectTransform>();
             grid.SetParent(panel.rectTransform, false);
-            Stretch(grid, 0, 0, 1, 1, 18, 16, -18, -96);
+            Stretch(grid, 0, 0, 1, 1, 16, 12, -16, -82);
             var g = grid.GetComponent<GridLayoutGroup>();
-            g.cellSize = new Vector2(287, 70);
-            g.spacing = new Vector2(12, 9);
+            g.cellSize = new Vector2(299, 74);
+            g.spacing = new Vector2(10, 8);
             g.childAlignment = TextAnchor.UpperCenter;
             g.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             g.constraintCount = 2;
@@ -266,14 +269,15 @@ namespace MareDeMentiras
             rulesOverlay.GetComponent<Button>().onClick.AddListener(() => rulesOverlay.SetActive(false));
 
             var panel = Img("Painel", rt, Spr("Painel", 26), Color.white, sliced: true);
-            Place(panel.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1000, 680));
+            Place(panel.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1300, 820));
             var t = Txt("Titulo", panel.rectTransform, "Como Jogar", Title, 60, Gold, TextAnchor.UpperCenter);
             Stretch(t.rectTransform, 0, 0, 1, 1, 0, 0, 0, -18);
-            var body = Txt("Texto", panel.rectTransform, Rules.Reference, Body, 26, Cream, TextAnchor.UpperLeft);
+            var body = Txt("Texto", panel.rectTransform, Rules.Reference, Body, 34, Cream, TextAnchor.UpperLeft);
             body.lineSpacing = 1.05f;
-            Stretch(body.rectTransform, 0, 0, 1, 1, 50, 100, -50, -100);
+            Stretch(body.rectTransform, 0, 0, 1, 1, 50, 104, -50, -96);
+            Fit(body, 24);
             var close = MakeButton(panel.rectTransform, new Option("Fechar", null, null, ButtonStyle.Azul), () => rulesOverlay.SetActive(false));
-            Place((RectTransform)close.transform, new Vector2(0.5f, 0), new Vector2(0, 26), new Vector2(200, 62), new Vector2(0.5f, 0));
+            Place((RectTransform)close.transform, new Vector2(0.5f, 0), new Vector2(0, 26), new Vector2(220, 68), new Vector2(0.5f, 0));
             rulesOverlay.SetActive(false);
         }
 
@@ -365,11 +369,11 @@ namespace MareDeMentiras
         static readonly Vector2[][] Layouts =
         {
             new Vector2[0],
-            new[] { new Vector2(0.5f, 0.80f) },
-            new[] { new Vector2(0.16f, 0.66f), new Vector2(0.84f, 0.66f) },
-            new[] { new Vector2(0.105f, 0.60f), new Vector2(0.5f, 0.80f), new Vector2(0.895f, 0.60f) },
-            new[] { new Vector2(0.105f, 0.58f), new Vector2(0.33f, 0.80f), new Vector2(0.67f, 0.80f), new Vector2(0.895f, 0.58f) },
-            new[] { new Vector2(0.105f, 0.56f), new Vector2(0.27f, 0.80f), new Vector2(0.5f, 0.80f), new Vector2(0.73f, 0.80f), new Vector2(0.895f, 0.56f) },
+            new[] { new Vector2(0.5f, 0.815f) },
+            new[] { new Vector2(0.13f, 0.65f), new Vector2(0.87f, 0.65f) },
+            new[] { new Vector2(0.105f, 0.60f), new Vector2(0.5f, 0.815f), new Vector2(0.895f, 0.60f) },
+            new[] { new Vector2(0.105f, 0.58f), new Vector2(0.33f, 0.815f), new Vector2(0.67f, 0.815f), new Vector2(0.895f, 0.58f) },
+            new[] { new Vector2(0.105f, 0.575f), new Vector2(0.27f, 0.815f), new Vector2(0.5f, 0.815f), new Vector2(0.73f, 0.815f), new Vector2(0.895f, 0.575f) },
         };
         int layoutFor = -1;
 
@@ -453,8 +457,8 @@ namespace MareDeMentiras
             {
                 var card = p.cards[k];
                 float t = k - (n - 1) / 2f;
-                Vector2 size = s.bottom ? new Vector2(180, 234) : new Vector2(94, 122);
-                float spacing = s.bottom ? 160 : 82;
+                Vector2 size = s.bottom ? new Vector2(200, 260) : new Vector2(94, 122);
+                float spacing = s.bottom ? 205 : 82;
                 var view = MakeCardView(s.cards, card, size);
                 view.anchoredPosition = new Vector2(t * spacing, -Mathf.Abs(t) * (s.bottom ? 10 : 6));
                 view.localRotation = Quaternion.Euler(0, 0, -t * (s.bottom ? 6 : 8));
@@ -518,12 +522,12 @@ namespace MareDeMentiras
             Text ability = null;
             if (withAbility && width >= 150)
             {
-                ability = Txt("Habilidade", card, "", Bold, Mathf.RoundToInt(width * 0.075f), new Color(0.2f, 0.13f, 0.08f), TextAnchor.MiddleCenter);
-                Stretch(ability.rectTransform, 0.09f, 0.055f, 0.91f, 0.23f);
-                ability.lineSpacing = 0.95f;
+                ability = Txt("Habilidade", card, "", Bold, Mathf.RoundToInt(width * 0.1f), new Color(0.16f, 0.1f, 0.05f), TextAnchor.MiddleCenter);
+                Stretch(ability.rectTransform, 0.07f, 0.05f, 0.93f, 0.235f);
+                ability.lineSpacing = 0.9f;
                 ability.resizeTextForBestFit = true;
-                ability.resizeTextMinSize = 6;
-                ability.resizeTextMaxSize = Mathf.RoundToInt(width * 0.075f);
+                ability.resizeTextMinSize = 9;
+                ability.resizeTextMaxSize = Mathf.RoundToInt(width * 0.1f);
             }
             return (title, ability);
         }
@@ -621,9 +625,10 @@ namespace MareDeMentiras
 
         IEnumerator FlipIn(RectTransform rt)
         {
-            yield return Tween(0.18f, k => rt.localScale = new Vector3(Mathf.Lerp(1, 0, k), 1.1f, 1));
-            yield return Tween(0.25f, k => rt.localScale = new Vector3(BackOut(k), Mathf.Lerp(1.1f, 1, k), 1));
-            rt.localScale = Vector3.one;
+            // A mão pode ser redesenhada no meio da animação (a carta antiga é destruída).
+            yield return Tween(0.18f, k => { if (rt) rt.localScale = new Vector3(Mathf.Lerp(1, 0, k), 1.1f, 1); });
+            yield return Tween(0.25f, k => { if (rt) rt.localScale = new Vector3(BackOut(k), Mathf.Lerp(1.1f, 1, k), 1); });
+            if (rt) rt.localScale = Vector3.one;
         }
 
         IEnumerator Shake(Seat s)
@@ -705,10 +710,21 @@ namespace MareDeMentiras
         {
             logLines.Add(line);
             while (logLines.Count > MaxLog) logLines.RemoveAt(0);
+            DrawLog();
+            // Frases longas ocupam duas linhas: tira as mais antigas até caber no painel.
+            while (logLines.Count > 1 && logText.preferredHeight > logText.rectTransform.rect.height)
+            {
+                logLines.RemoveAt(0);
+                DrawLog();
+            }
+        }
+
+        void DrawLog()
+        {
             var sb = new System.Text.StringBuilder();
             for (int i = 0; i < logLines.Count; i++)
             {
-                int alpha = (int)Mathf.Lerp(110, 255, (i + 1f) / logLines.Count);
+                int alpha = (int)Mathf.Lerp(175, 255, (i + 1f) / logLines.Count);
                 sb.Append($"<color=#FFFFFF{alpha:X2}>").Append(logLines[i]).Append("</color>");
                 if (i < logLines.Count - 1) sb.Append('\n');
             }

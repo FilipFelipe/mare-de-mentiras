@@ -36,7 +36,11 @@ namespace MareDeMentiras
             Bold = Resources.Load<Font>("Fonts/AlegreyaSans-ExtraBold") ?? legacy;
         }
 
-        public static RectTransform MakeCanvas(Transform parent, string name, int order)
+        /// <summary>
+        /// designSize = menor área em que a tela foi desenhada para caber. Quanto menor, maior tudo aparece.
+        /// Em qualquer proporção de janela sobra espaço, nunca falta (modo Expand).
+        /// </summary>
+        public static RectTransform MakeCanvas(Transform parent, string name, int order, Vector2 designSize)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             go.transform.SetParent(parent, false);
@@ -45,8 +49,9 @@ namespace MareDeMentiras
             canvas.sortingOrder = order;
             var scaler = go.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920, 1080);
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.referenceResolution = designSize;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            go.AddComponent<SharpText>();
             return (RectTransform)go.transform;
         }
 
@@ -102,6 +107,16 @@ namespace MareDeMentiras
             return t;
         }
 
+        /// <summary>Diminui a letra (até min) quando o texto não cabe na área, em vez de vazar ou cortar.</summary>
+        public static void Fit(Text t, int min)
+        {
+            t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            t.verticalOverflow = VerticalWrapMode.Truncate;
+            t.resizeTextForBestFit = true;
+            t.resizeTextMinSize = min;
+            t.resizeTextMaxSize = t.fontSize;
+        }
+
         public static Button MakeButton(Transform parent, Option opt, UnityEngine.Events.UnityAction onClick)
         {
             string sprite = opt.style switch
@@ -138,16 +153,17 @@ namespace MareDeMentiras
 
             var textColor = opt.enabled ? Cream : new Color(0.8f, 0.8f, 0.8f, 0.55f);
             bool hasSub = !string.IsNullOrEmpty(opt.sub);
-            var label = Txt("Texto", img.rectTransform, opt.label, Bold, 23, textColor,
+            var label = Txt("Texto", img.rectTransform, opt.label, Bold, 30, textColor,
                             icon != null ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter);
-            label.horizontalOverflow = HorizontalWrapMode.Overflow;
-            Stretch(label.rectTransform, 0, hasSub ? 0.42f : 0, 1, 1, left, 0, -10, hasSub ? -4 : -3);
+            Fit(label, 18);
+            Stretch(label.rectTransform, 0, hasSub ? 0.42f : 0, 1, 1, left, 0, -10, hasSub ? -2 : -3);
             AddShadow(label.gameObject, 1.5f, 0.8f);
             if (hasSub)
             {
-                var sub = Txt("Sub", img.rectTransform, opt.sub, Body, 17, new Color(textColor.r, textColor.g, textColor.b, textColor.a * 0.85f),
+                var sub = Txt("Sub", img.rectTransform, opt.sub, Bold, 23, new Color(textColor.r, textColor.g, textColor.b, textColor.a * 0.9f),
                               icon != null ? TextAnchor.UpperLeft : TextAnchor.UpperCenter);
-                Stretch(sub.rectTransform, 0, 0, 1, 0.48f, left, 4, -10, 0);
+                Stretch(sub.rectTransform, 0, 0, 1, 0.48f, left, 2, -8, 0);
+                Fit(sub, 16);
             }
             return b;
         }
@@ -221,15 +237,34 @@ namespace MareDeMentiras
         }
 
         /// <summary>Remove marcadores que poderiam bagunçar textos (apelidos digitados pelos jogadores).</summary>
-        public static string CleanName(string s, string fallback)
+        public static string CleanName(string s, string fallback, int max = 16)
         {
             if (string.IsNullOrWhiteSpace(s)) return fallback;
             var sb = new System.Text.StringBuilder();
             foreach (var ch in s.Trim())
                 if (ch != '{' && ch != '}' && ch != '<' && ch != '>' && !char.IsControl(ch)) sb.Append(ch);
             var r = sb.ToString().Trim();
-            if (r.Length > 16) r = r.Substring(0, 16);
+            if (r.Length > max) r = r.Substring(0, max);
             return r.Length == 0 ? fallback : r;
+        }
+    }
+
+    /// <summary>
+    /// Redesenha os textos quando a escala da tela muda (janela redimensionada, tela cheia).
+    /// Sem isso o Unity só estica as letras antigas, que ficam borradas.
+    /// </summary>
+    public class SharpText : MonoBehaviour
+    {
+        Canvas canvas;
+        float scale;
+
+        void Awake() => canvas = GetComponent<Canvas>();
+
+        void LateUpdate()
+        {
+            if (Mathf.Approximately(scale, canvas.scaleFactor)) return;
+            scale = canvas.scaleFactor;
+            foreach (var t in GetComponentsInChildren<Text>()) t.SetAllDirty();
         }
     }
 

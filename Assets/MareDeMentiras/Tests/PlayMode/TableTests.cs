@@ -78,7 +78,7 @@ namespace MareDeMentiras.Tests
             spawned.Clear();
         }
 
-        (Table, FakeOutput) NewTable(int humans, int total, int seed)
+        (Table, FakeOutput) NewTable(int humans, int total, int seed, Difficulty difficulty = Difficulty.Normal)
         {
             Random.InitState(seed);
             var go = new GameObject("MesaDeTeste");
@@ -89,7 +89,7 @@ namespace MareDeMentiras.Tests
             var seats = new List<SeatInfo>();
             for (int i = 0; i < total; i++)
                 seats.Add(new SeatInfo { name = (i < humans ? "Humano" : "IA") + i, human = i < humans, portrait = "Capuz_0" });
-            table.Begin(seats, output);
+            table.Begin(seats, output, difficulty);
             return (table, output);
         }
 
@@ -120,6 +120,20 @@ namespace MareDeMentiras.Tests
             for (int seed = 1; seed <= 3; seed++)
             {
                 var (table, output) = NewTable(0, players, seed * 100 + players);
+                yield return WaitUntil(() => output.winner.HasValue, 60f);
+                AssertFinished(table, output);
+                table.Stop();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PartidaSoDeIA_TerminaEmTodasAsDificuldades([Values(Difficulty.Facil, Difficulty.Dificil)] Difficulty difficulty,
+                                                                     [Values(2, 4, 6)] int players)
+        {
+            for (int seed = 1; seed <= 3; seed++)
+            {
+                var (table, output) = NewTable(0, players, seed * 37 + players, difficulty);
+                Assert.AreEqual(difficulty, table.Difficulty);
                 yield return WaitUntil(() => output.winner.HasValue, 60f);
                 AssertFinished(table, output);
                 table.Stop();
